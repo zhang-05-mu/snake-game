@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>卡通贪食蛇 - 张鑫</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Arial Rounded MT Bold', sans-serif; }
+        body { background: linear-gradient(135deg, #ffccff 0%, #ccffff 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .game-container { max-width: 800px; width: 100%; background: white; border-radius: 20px; box-shadow: 0 10px 30px rgba(255,105,180,0.3); padding: 20px; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .game-title { color: #ff66aa; font-size: 2.5rem; text-shadow: 2px 2px 0 #66aaff; margin-bottom: 10px; }
+        .personal-info { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        .info-item { background: #ff66aa; color: white; padding: 8px 15px; border-radius: 20px; }
+        .stats { display: flex; justify-content: space-around; background: #e6f7ff; padding: 15px; border-radius: 15px; margin-bottom: 20px; }
+        .stat { text-align: center; }
+        canvas { display: block; margin: 0 auto; background: #ccffff; border: 3px solid #ff66aa; border-radius: 10px; }
+        .controls { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .btn { padding: 12px 25px; border: none; border-radius: 25px; background: #66aaff; color: white; font-size: 16px; cursor: pointer; }
+        .keyboard { display: flex; flex-direction: column; align-items: center; margin-top: 20px; }
+        .key-row { display: flex; }
+        .key { width: 60px; height: 60px; background: #ffcc66; margin: 5px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1 class="game-title">🐍 卡通贪食蛇 🎮</h1>
+            <div class="personal-info">
+                <div class="info-item">👤 张鑫</div>
+                <div class="info-item">🎫 202513413</div>
+                <div class="info-item">👥 普专药学25-2</div>
+            </div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat">得分: <span id="score">0</span></div>
+            <div class="stat">最高分: <span id="highScore">0</span></div>
+            <div class="stat">长度: <span id="length">3</span></div>
+        </div>
+        
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        
+        <div class="controls">
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" id="startBtn">开始游戏</button>
+                <button class="btn" id="pauseBtn">暂停游戏</button>
+                <button class="btn" id="resetBtn">重新开始</button>
+            </div>
+        </div>
+        
+        <div class="keyboard">
+            <div class="key-row">
+                <div class="key" id="keyUp">↑</div>
+            </div>
+            <div class="key-row">
+                <div class="key" id="keyLeft">←</div>
+                <div style="width: 60px;"></div>
+                <div class="key" id="keyRight">→</div>
+            </div>
+            <div class="key-row">
+                <div class="key" id="keyDown">↓</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 20;
+        const gridWidth = canvas.width / gridSize;
+        const gridHeight = canvas.height / gridSize;
+        
+        let snake = [{x:5,y:10},{x:4,y:10},{x:3,y:10}];
+        let food = {x:0,y:0};
+        let direction = 'right';
+        let nextDirection = 'right';
+        let gameInterval;
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        document.getElementById('highScore').textContent = highScore;
+        
+        function initGame() {
+            snake = [{x:5,y:10},{x:4,y:10},{x:3,y:10}];
+            direction = 'right';
+            nextDirection = 'right';
+            score = 0;
+            generateFood();
+            updateScore();
+            drawGame();
+        }
+        
+        function generateFood() {
+            let foodOnSnake;
+            do {
+                foodOnSnake = false;
+                food.x = Math.floor(Math.random() * gridWidth);
+                food.y = Math.floor(Math.random() * gridHeight);
+                for(let segment of snake) {
+                    if(segment.x===food.x && segment.y===food.y) {
+                        foodOnSnake = true;
+                        break;
+                    }
+                }
+            } while(foodOnSnake);
+        }
+        
+        function drawGame() {
+            ctx.fillStyle = '#e6ffff';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            
+            // 食物
+            ctx.fillStyle = '#ff3366';
+            ctx.beginPath();
+            ctx.arc(food.x*gridSize+gridSize/2, food.y*gridSize+gridSize/2, gridSize/2-2, 0, Math.PI*2);
+            ctx.fill();
+            
+            // 蛇
+            for(let i=0; i<snake.length; i++) {
+                const segment = snake[i];
+                const x = segment.x*gridSize;
+                const y = segment.y*gridSize;
+                ctx.fillStyle = i===0 ? '#ff66aa' : '#66aaff';
+                ctx.fillRect(x+2, y+2, gridSize-4, gridSize-4);
+            }
+        }
+        
+        function updateGame() {
+            direction = nextDirection;
+            const head = {...snake[0]};
+            switch(direction) {
+                case 'up': head.y--; break;
+                case 'down': head.y++; break;
+                case 'left': head.x--; break;
+                case 'right': head.x++; break;
+            }
+            
+            if(head.x<0 || head.x>=gridWidth || head.y<0 || head.y>=gridHeight) {
+                gameOver();
+                return;
+            }
+            
+            for(let segment of snake) {
+                if(segment.x===head.x && segment.y===head.y) {
+                    gameOver();
+                    return;
+                }
+            }
+            
+            snake.unshift(head);
+            if(head.x===food.x && head.y===food.y) {
+                score += 10;
+                updateScore();
+                generateFood();
+            } else {
+                snake.pop();
+            }
+            
+            document.getElementById('length').textContent = snake.length;
+            drawGame();
+        }
+        
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+            if(score > highScore) {
+                highScore = score;
+                localStorage.setItem('snakeHighScore', highScore);
+                document.getElementById('highScore').textContent = highScore;
+            }
+        }
+        
+        function gameOver() {
+            clearInterval(gameInterval);
+            alert(`游戏结束！得分: ${score}`);
+        }
+        
+        document.getElementById('startBtn').addEventListener('click', () => {
+            if(gameInterval) clearInterval(gameInterval);
+            initGame();
+            gameInterval = setInterval(updateGame, 150);
+        });
+        
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if(gameInterval) {
+                clearInterval(gameInterval);
+                gameInterval = null;
+                document.getElementById('pauseBtn').textContent = '继续游戏';
+            } else {
+                gameInterval = setInterval(updateGame, 150);
+                document.getElementById('pauseBtn').textContent = '暂停游戏';
+            }
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            document.getElementById('pauseBtn').textContent = '暂停游戏';
+            initGame();
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'ArrowUp': case 'w': case 'W': if(direction!=='down') nextDirection='up'; break;
+                case 'ArrowDown': case 's': case 'S': if(direction!=='up') nextDirection='down'; break;
+                case 'ArrowLeft': case 'a': case 'A': if(direction!=='right') nextDirection='left'; break;
+                case 'ArrowRight': case 'd': case 'D': if(direction!=='left') nextDirection='right'; break;
+            }
+        });
+        
+        document.getElementById('keyUp').addEventListener('click', () => { if(direction!=='down') nextDirection='up'; });
+        document.getElementById('keyDown').addEventListener('click', () => { if(direction!=='up') nextDirection='down'; });
+        document.getElementById('keyLeft').addEventListener('click', () => { if(direction!=='right') nextDirection='left'; });
+        document.getElementById('keyRight').addEventListener('click', () => { if(direction!=='left') nextDirection='right'; });
+        
+        initGame();
+    </script>
+</body>
+</html>
